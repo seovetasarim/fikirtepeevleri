@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { addressLines, phoneDisplay, phoneHref, whatsappHref } from "@/content/contact";
 
 const links = [
   { href: "/", label: "Ana Sayfa" },
@@ -43,7 +44,7 @@ export default function SiteHeader() {
   }, [pathname]);
 
   return (
-    <header className={sticky ? "site-header is-sticky" : "site-header"}>
+    <header className={`site-header${sticky ? " is-sticky" : ""}${open ? " is-menu" : ""}`}>
       <div className="topbar">
         <ul>
           <li>
@@ -118,37 +119,59 @@ export default function SiteHeader() {
           </Link>
           <button
             type="button"
-            className={open ? "menu-btn is-open" : "menu-btn"}
-            aria-label={open ? "Menüyü kapat" : "Menüyü aç"}
+            className="menu-btn"
+            aria-label="Menüyü aç"
             aria-expanded={open}
-            onClick={() => setOpen((value) => !value)}
+            onClick={() => setOpen(true)}
           >
-            <span />
-            <span />
-            <span />
+            <i />
+            <i />
+            <i />
           </button>
         </div>
       </div>
 
-      {open ? (
-        <div className="mobile-sheet" role="dialog" aria-modal="true" aria-label="Mobil menü">
-          <nav>
-            <ul>
-              {links.map((item) => (
-                <li key={item.href}>
-                  <Link href={item.href} onClick={() => setOpen(false)}>
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <Link href="/iletisim" className="header-cta" onClick={() => setOpen(false)}>
-            <span>Bilgi al</span>
-            <i aria-hidden />
+      <div
+        className={open ? "nav-overlay is-open" : "nav-overlay"}
+        onClick={() => setOpen(false)}
+      />
+      <aside className={open ? "offcanvas is-open" : "offcanvas"} aria-hidden={!open}>
+        <div className="offcanvas-top">
+          <Link href="/" className="brand" onClick={() => setOpen(false)}>
+            <Image src="/logo/fikirtepe-lockup.png" alt="Fikirtepe Evleri" width={168} height={48} />
           </Link>
+          <button type="button" className="offcanvas-close" aria-label="Menüyü kapat" onClick={() => setOpen(false)}>
+            <i />
+            <i />
+          </button>
         </div>
-      ) : null}
+        <nav aria-label="Mobil menü">
+          <ul>
+            {links.map((item) => (
+              <li key={item.href}>
+                <Link href={item.href} onClick={() => setOpen(false)}>
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="offcanvas-contact">
+          <p>İletişim</p>
+          <a href={phoneHref}>{phoneDisplay}</a>
+          <a href={whatsappHref} target="_blank" rel="noreferrer">
+            WhatsApp
+          </a>
+          <address>
+            {addressLines.map((line) => (
+              <span key={line}>
+                {line}
+                <br />
+              </span>
+            ))}
+          </address>
+        </div>
+      </aside>
     </header>
   );
 }
