@@ -90,7 +90,7 @@ export default function Login() {
     } catch (err) {
       // şifre sıfırlamada hesabın var olup olmadığını belli etme
       if (forgot && (err as { code?: string })?.code === "auth/user-not-found") setSent(true);
-      else setFormErr(authError(err));
+      else setFormErr((err as { code?: string })?.code ? authError(err) : (err as Error)?.message || authError(err));
     } finally {
       setBusy(false);
     }

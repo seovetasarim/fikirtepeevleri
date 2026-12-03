@@ -49,7 +49,7 @@ export default function AdminLogin() {
       }
       window.location.replace("/yonetim");
     } catch (e2) {
-      setErr(authError(e2));
+      setErr((e2 as { code?: string })?.code ? authError(e2) : (e2 as Error)?.message || authError(e2));
     } finally {
       setBusy(false);
     }
