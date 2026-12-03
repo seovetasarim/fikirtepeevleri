@@ -257,16 +257,25 @@ function Contact() {
       <p>Ekibimizle hemen görüşebilir ya da yerinde görme randevusu alabilirsiniz:</p>
       <div className="ea-contact">
         <a href={`tel:${tel}`}>
-          <Icon name="phone" size={18} /> <span>Hemen Ara</span>
-          <small>{CONTACT.phone}</small>
+          <Icon name="phone" size={18} />
+          <span className="ea-ct">
+            <b>Hemen Ara</b>
+            <small>{CONTACT.phone}</small>
+          </span>
         </a>
         <a href={`https://wa.me/${wa}?text=${encodeURIComponent("Merhaba, Fikirtepe Evleri üzerinden randevu almak istiyorum.")}`} target="_blank" rel="noreferrer">
-          <Icon name="chat" size={18} /> <span>WhatsApp</span>
-          <small>{CONTACT.whatsapp}</small>
+          <Icon name="chat" size={18} />
+          <span className="ea-ct">
+            <b>WhatsApp</b>
+            <small>{CONTACT.whatsapp}</small>
+          </span>
         </a>
         <a href="/iletisim">
-          <Icon name="calendarCheck" size={18} /> <span>Randevu Formu</span>
-          <small>{CONTACT.phoneHours}</small>
+          <Icon name="calendarCheck" size={18} />
+          <span className="ea-ct">
+            <b>Randevu Formu</b>
+            <small>{CONTACT.phoneHours}</small>
+          </span>
         </a>
       </div>
     </div>
@@ -440,14 +449,11 @@ export default function EmlakAsistani() {
     <>
       <div className={`ea-launch${open ? " hide" : ""}`}>
         {hint && (
-          <button className="ea-hint" onClick={() => setOpen(true)}>
-            Merhaba! 👋 Size nasıl yardımcı olabilirim?
-            <span
-              role="button"
-              tabIndex={0}
+          <div className="ea-hint" role="dialog" aria-label="Emlak Asistanı">
+            <button
+              className="ea-hint-x"
               aria-label="Kapat"
-              onClick={(e) => {
-                e.stopPropagation();
+              onClick={() => {
                 setHint(false);
                 try {
                   sessionStorage.setItem(KEY + "-hint", "1");
@@ -457,8 +463,21 @@ export default function EmlakAsistani() {
               }}
             >
               ×
+            </button>
+            <span className="ea-hint-tag">
+              <i /> EMLAK ASİSTANI <em>•</em> Çevrimiçi
             </span>
-          </button>
+            <b className="ea-hint-t">Merhaba! 👋</b>
+            <p>Size uygun evi birlikte bulalım. Nasıl yardımcı olabilirim?</p>
+            <div className="ea-hint-acts">
+              <button className="gold" onClick={() => setOpen(true)}>
+                Sohbete Başla <Icon name="chevronThin" size={14} className="ea-hint-arrow" />
+              </button>
+              <a className="line" href="/satilik">
+                <Icon name="search" size={16} /> İlan Ara
+              </a>
+            </div>
+          </div>
         )}
         <button className="ea-fab" aria-label="Emlak Asistanını aç" onClick={() => setOpen(true)}>
           <RobotAvatar variant="full" />
@@ -498,12 +517,17 @@ export default function EmlakAsistani() {
             <RobotAvatar variant="bust" className="ea-hero-robot" />
           </div>
 
-          <div className="ea-bubble welcome">
-            <p>
-              <b>Merhaba! 👋</b>
-              <br />
-              Emlak Asistanınız olarak size nasıl yardımcı olabilirim?
-            </p>
+          <div className="ea-row bot">
+            <img className="ea-ava" src="/asistan/bot-avatar.png" alt="" />
+            <div className="ea-row-c">
+              <div className="ea-bubble welcome">
+                <p>
+                  <b>Merhaba! 👋</b>
+                  <br />
+                  Emlak Asistanınız olarak size nasıl yardımcı olabilirim?
+                </p>
+              </div>
+            </div>
           </div>
           {!started && (
             <div className="ea-opts">
@@ -516,32 +540,49 @@ export default function EmlakAsistani() {
             </div>
           )}
 
-          {msgs.map((m) =>
-            m.from === "user" ? (
-              <div key={m.id} className="ea-user">
-                {m.text}
+          {msgs.map((m, i) => {
+            if (m.from === "user")
+              return (
+                <div key={m.id} className="ea-row user">
+                  <div className="ea-user">{m.text}</div>
+                  <img className="ea-ava" src="/asistan/user-avatar.png" alt="" />
+                </div>
+              );
+            // art arda gelen asistan mesajlarında avatar yalnızca ilkinde
+            const first = i === 0 || msgs[i - 1].from === "user";
+            const body =
+              "kind" in m && m.kind === "results" ? (
+                <Results m={m} />
+              ) : "kind" in m && m.kind === "analysis" ? (
+                <AnalysisView m={m} />
+              ) : "kind" in m && m.kind === "loan" ? (
+                <LoanCalc price={m.price} />
+              ) : "kind" in m && m.kind === "contact" ? (
+                <Contact />
+              ) : "kind" in m && m.kind === "ai" ? (
+                <AiAnswer m={m} />
+              ) : (
+                <div className="ea-bubble">
+                  <p>{(m as { text: string }).text}</p>
+                </div>
+              );
+            return (
+              <div key={m.id} className="ea-row bot">
+                {first ? <img className="ea-ava" src="/asistan/bot-avatar.png" alt="" /> : <span className="ea-ava" />}
+                <div className="ea-row-c">{body}</div>
               </div>
-            ) : "kind" in m && m.kind === "results" ? (
-              <Results key={m.id} m={m} />
-            ) : "kind" in m && m.kind === "analysis" ? (
-              <AnalysisView key={m.id} m={m} />
-            ) : "kind" in m && m.kind === "loan" ? (
-              <LoanCalc key={m.id} price={m.price} />
-            ) : "kind" in m && m.kind === "contact" ? (
-              <Contact key={m.id} />
-            ) : "kind" in m && m.kind === "ai" ? (
-              <AiAnswer key={m.id} m={m} />
-            ) : (
-              <div key={m.id} className="ea-bubble">
-                <p>{(m as { text: string }).text}</p>
-              </div>
-            ),
-          )}
+            );
+          })}
           {typing && (
-            <div className="ea-bubble ea-typing" aria-label="Yazıyor">
-              <i />
-              <i />
-              <i />
+            <div className="ea-row bot">
+              <img className="ea-ava" src="/asistan/bot-avatar.png" alt="" />
+              <div className="ea-row-c">
+                <div className="ea-bubble ea-typing" aria-label="Yazıyor">
+                  <i />
+                  <i />
+                  <i />
+                </div>
+              </div>
             </div>
           )}
         </div>
