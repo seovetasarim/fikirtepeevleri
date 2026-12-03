@@ -7,6 +7,8 @@ import { auth, db } from "@/lib/firebase";
 import { authError, logout, resetPassword } from "@/lib/auth";
 import { useAdmin } from "@/lib/admin";
 import Icon from "../Icon";
+import CodeVerify from "../CodeVerify";
+import { EMAIL_CODE, requestCode, verifyCode } from "@/lib/emailCode";
 
 /** /yonetim/giris — yönetici girişi */
 export default function AdminLogin() {
@@ -18,10 +20,11 @@ export default function AdminLogin() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [info, setInfo] = useState("");
+  const [code, setCode] = useState(false);
 
   useEffect(() => {
-    if (state === "admin") window.location.replace("/yonetim");
-  }, [state]);
+    if (state === "admin" && !code) window.location.replace("/yonetim");
+  }, [state, code]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -36,6 +39,12 @@ export default function AdminLogin() {
       if (!ok) {
         await logout();
         setErr("Bu hesabın yönetim paneline erişim yetkisi yok.");
+        return;
+      }
+      if (EMAIL_CODE) {
+        // yönetici girişinde her seferinde e-posta kodu istenir
+        await requestCode("giris");
+        setCode(true);
         return;
       }
       window.location.replace("/yonetim");
@@ -56,6 +65,22 @@ export default function AdminLogin() {
       setErr(authError(e2));
     }
   };
+
+  if (code)
+    return (
+      <CodeVerify
+        email={auth.currentUser?.email ?? email}
+        purpose="giris"
+        onVerify={async (c) => {
+          await verifyCode("giris", c);
+          setTimeout(() => window.location.replace("/yonetim"), 600);
+        }}
+        onResend={async () => {
+          await requestCode("giris");
+        }}
+        onChangeEmail={() => logout().then(() => setCode(false))}
+      />
+    );
 
   return (
     <main className="adl">

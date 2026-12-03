@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { trackPage } from "@/lib/analytics";
 import CookieBanner from "./CookieBanner";
 import BottomNav from "./BottomNav";
+import EmlakAsistani from "./assistant/EmlakAsistani";
 import AnnouncementBar from "./AnnouncementBar";
 
 /** Giriş ve kayıt sayfaları tam ekran tasarımlı: sitenin header/footer'ı gösterilmez. */
@@ -31,6 +32,7 @@ export default function SiteChrome({
       {children}
       {!bare && footer}
       {!bare && <BottomNav />}
+      {!bare && <EmlakAsistani />}
       {!path.startsWith("/yonetim") && <CookieBanner />}
     </>
   );

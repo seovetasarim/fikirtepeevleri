@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import CodeVerify from "@/components/CodeVerify";
+import { EMAIL_CODE, requestCode, verifyCode, type CodePurpose } from "@/lib/emailCode";
 import Icon from "@/components/Icon";
 import { AuthBrand, AuthInput, GoldCheck, GoogleG, PasswordInput } from "@/components/AuthBits";
 import { isEmail, nextPath } from "@/lib/session";
@@ -21,11 +23,27 @@ export default function Login() {
   const [toast, setToast] = useState<string | null>(null);
   const [formErr, setFormErr] = useState("");
   const [unverified, setUnverified] = useState(false);
-  const { user: me, ready } = useAuth();
+  const { user: me, pending, ready } = useAuth();
+  const [codeFor, setCodeFor] = useState<CodePurpose | null>(null);
+  const flowRef = useRef(false);
   useEffect(() => {
-    if (ready && me?.emailVerified && !busy) window.location.replace(nextPath());
+    if (ready && me?.emailVerified && !busy && !codeFor) window.location.replace(nextPath());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, me]);
+  // önceki ziyaretten kalan, kodu girilmemiş oturumu kapat (temiz giriş)
+  useEffect(() => {
+    if (ready && pending && !flowRef.current) logout();
+  }, [ready, pending]);
+
+  /** şifre / Google girişinden sonra e-posta kodu adımı */
+  const afterLogin = async (verified: boolean) => {
+    if (!EMAIL_CODE) return false;
+    const purpose: CodePurpose = verified ? "giris" : "kayit";
+    const r = await requestCode(purpose);
+    if (r.trusted) return false;
+    setCodeFor(purpose);
+    return true;
+  };
 
   useEffect(() => {
     try {
@@ -61,7 +79,9 @@ export default function Login() {
         if (remember) localStorage.setItem(REMEMBER_KEY, email.trim());
         else localStorage.removeItem(REMEMBER_KEY);
       } catch {}
+      flowRef.current = true;
       const u = await login(email, pw);
+      if (await afterLogin(u.emailVerified)) return;
       if (!u.emailVerified) {
         setUnverified(true);
         return;
@@ -79,7 +99,9 @@ export default function Login() {
   const google = async () => {
     setFormErr("");
     try {
+      flowRef.current = true;
       await googleLogin();
+      if (await afterLogin(true)) return;
       window.location.href = nextPath();
     } catch (err) {
       const c = (err as { code?: string })?.code;
@@ -95,6 +117,26 @@ export default function Login() {
       setFormErr(authError(err));
     }
   };
+
+  if (codeFor)
+    return (
+      <CodeVerify
+        email={pending?.email ?? me?.email ?? email}
+        purpose={codeFor}
+        showRemember={codeFor === "giris"}
+        onVerify={async (code, rem) => {
+          await verifyCode(codeFor, code, rem);
+          setTimeout(() => (window.location.href = nextPath()), 700);
+        }}
+        onResend={async () => {
+          await requestCode(codeFor);
+        }}
+        onChangeEmail={() => {
+          flowRef.current = false;
+          logout().then(() => setCodeFor(null));
+        }}
+      />
+    );
 
   return (
     <div className="au-login">

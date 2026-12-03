@@ -76,7 +76,7 @@ function ServicesMenu() {
       >
         <Icon name="grid2" size={34} className="gold-icon" />
         <span className="nav-label">
-          Hizmetler
+          <span className="nav-text">Hizmetler</span>
           <Icon name="chevronThin" size={14} className="nav-caret" />
         </span>
       </button>
@@ -129,7 +129,9 @@ export default function MainNav() {
           aria-current={isActive(item.href) ? "page" : undefined}
         >
           <Icon name={item.icon} size={34} className="gold-icon" />
-          <span className="nav-label">{item.label}</span>
+          <span className="nav-label">
+            <span className="nav-text">{item.label}</span>
+          </span>
         </a>
       ))}
       <ServicesMenu />

@@ -33,6 +33,7 @@ export const metadata: Metadata = {
   openGraph: { type: "website", locale: "tr_TR", siteName: "Fikirtepe Evleri", url: "/" },
   twitter: { card: "summary_large_image" },
   formatDetection: { telephone: false },
+  verification: { google: "tRzEAon1hzVBPW91-kJu6VtI538EIrxMKPx4AWsFgLE" },
 };
 
 export const viewport = { width: "device-width", initialScale: 1, themeColor: "#0A1628" };

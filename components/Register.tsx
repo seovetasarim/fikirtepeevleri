@@ -6,6 +6,9 @@ import { AuthBrand, AuthInput, GoldCheck, PasswordInput } from "@/components/Aut
 import { isEmail } from "@/lib/session";
 import { authError, refreshVerified, registerAccount, resendVerification, useAuth } from "@/lib/auth";
 import { uploadMemberDoc } from "@/lib/uploads";
+import { auth } from "@/lib/firebase";
+import CodeVerify from "@/components/CodeVerify";
+import { EMAIL_CODE, requestCode, verifyCode } from "@/lib/emailCode";
 import type { AccountType } from "@/lib/profileModel";
 
 type Kind = AccountType;
@@ -118,12 +121,13 @@ export default function Register() {
     }
     if (step === 1) {
       const picked = Object.entries(files);
-      if (picked.length && user) {
+      const me = auth.currentUser ?? user;
+      if (picked.length && me) {
         setBusy(true);
         let failed = 0;
         for (const [id, file] of picked) {
           try {
-            await uploadMemberDoc(user.uid, id, file);
+            await uploadMemberDoc(me.uid, id, file);
           } catch {
             failed++;
           }
@@ -133,6 +137,7 @@ export default function Register() {
       }
       setStep(2);
       top();
+      if (EMAIL_CODE) requestCode("kayit").catch((err) => setErrors({ code: (err as Error).message }));
       return;
     }
     if (step === 2) {
@@ -385,7 +390,27 @@ export default function Register() {
           )}
 
           {/* ---------- 3. E-posta onayı ---------- */}
-          {step === 2 && (
+          {step === 2 && EMAIL_CODE && (
+            <div className="au-pane" key="s2c">
+              {errors.code && <small className="au-error static center">{errors.code}</small>}
+              <CodeVerify
+                embedded
+                email={f.email.trim()}
+                purpose="kayit"
+                onVerify={async (code) => {
+                  await verifyCode("kayit", code);
+                  setTimeout(() => {
+                    setStep(3);
+                    top();
+                  }, 700);
+                }}
+                onResend={async () => {
+                  await requestCode("kayit");
+                }}
+              />
+            </div>
+          )}
+          {step === 2 && !EMAIL_CODE && (
             <div className="au-pane au-verify" key="s2">
               <div className="au-pane-head">
                 <Icon name="envelope" className="gold-icon au-pane-icon" />
@@ -445,7 +470,7 @@ export default function Register() {
 
           {note && <p className="au-note" role="status">{note}</p>}
           {errors.form && <small className="au-error static center">{errors.form}</small>}
-          {step < 3 && (
+          {step < 3 && !(EMAIL_CODE && step === 2) && (
             <div className="au-actions">
               <button type="button" className="au-btn-light" disabled={step > 0} onClick={() => step === 0 && (window.location.href = "/")}>
                 <Icon name="arrowLeft" size={24} /> Geri Dön

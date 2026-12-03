@@ -16,6 +16,7 @@ import { doc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import type { AccountType, ProfileDoc } from "./profileModel";
 import { trSlug } from "./slug";
+import { EMAIL_CODE, mfaOk, requestPasswordReset } from "./emailCode";
 
 export type PrivateUser = {
   email: string;
@@ -28,15 +29,18 @@ export type PrivateUser = {
 
 type Ctx = {
   user: User | null;
+  /** şifreyle girmiş ama e-posta kodunu henüz girmemiş kullanıcı */
+  pending: User | null;
   profile: ProfileDoc | null;
   priv: PrivateUser | null;
   ready: boolean;
 };
 
-const AuthCtx = createContext<Ctx>({ user: null, profile: null, priv: null, ready: false });
+const AuthCtx = createContext<Ctx>({ user: null, pending: null, profile: null, priv: null, ready: false });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [pending, setPending] = useState<User | null>(null);
   const [profile, setProfile] = useState<ProfileDoc | null>(null);
   const [priv, setPriv] = useState<PrivateUser | null>(null);
   const [ready, setReady] = useState(false);
@@ -44,12 +48,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let offP = () => {};
     let offU = () => {};
-    const off = onAuthStateChanged(auth, (u) => {
+    let run = 0;
+    const handle = async (u: User | null) => {
+      const my = ++run;
       offP();
       offU();
-      setUser(u);
       setProfile(null);
       setPriv(null);
+      if (u && EMAIL_CODE && !(await mfaOk(u))) {
+        if (my !== run) return;
+        // e-posta kodu girilmeden oturum açılmış sayılmaz
+        setUser(null);
+        setPending(u);
+        setReady(true);
+        return;
+      }
+      if (my !== run) return;
+      setPending(null);
+      setUser(u);
       if (!u) {
         setReady(true);
         return;
@@ -63,15 +79,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         () => setReady(true),
       );
       offU = onSnapshot(doc(db, "users", u.uid), (s) => setPriv(s.exists() ? (s.data() as PrivateUser) : null), () => {});
-    });
+    };
+    const off = onAuthStateChanged(auth, (u) => void handle(u));
+    const recheck = () => void handle(auth.currentUser);
+    window.addEventListener("fe-auth-recheck", recheck);
     return () => {
       off();
+      window.removeEventListener("fe-auth-recheck", recheck);
       offP();
       offU();
     };
   }, []);
 
-  const v = useMemo(() => ({ user, profile, priv, ready }), [user, profile, priv, ready]);
+  const v = useMemo(() => ({ user, pending, profile, priv, ready }), [user, pending, profile, priv, ready]);
   return <AuthCtx.Provider value={v}>{children}</AuthCtx.Provider>;
 }
 
@@ -148,7 +168,7 @@ export async function registerAccount(i: RegisterInput) {
     savedSearches: [],
     createdAt: serverTimestamp(),
   });
-  await sendVerify(u);
+  if (!EMAIL_CODE) await sendVerify(u);
   return u;
 }
 
@@ -172,7 +192,8 @@ export async function login(email: string, password: string) {
 
 export const logout = () => signOut(auth);
 
-export const resetPassword = (email: string) => sendPasswordResetEmail(auth, email.trim(), { url: `${SITE}/giris` }).catch(() => sendPasswordResetEmail(auth, email.trim()));
+export const resetPassword = (email: string) =>
+  EMAIL_CODE ? requestPasswordReset(email) : sendPasswordResetEmail(auth, email.trim(), { url: `${SITE}/giris` }).catch(() => sendPasswordResetEmail(auth, email.trim()));
 
 /** Firebase hata kodlarını Türkçe mesaja çevirir */
 export function authError(e: unknown): string {
